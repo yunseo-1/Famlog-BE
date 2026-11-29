@@ -42,7 +42,7 @@ server {
     # 업로드 파일은 S3 Presigned URL 로 직접 가므로 API 본문은 작다
     client_max_body_size 2m;
 
-    # 관리자 도구·관리 경로는 밖에서 막는다. 관리자 도구는 SSM 터널로 127.0.0.1:8080 에 붙어 쓴다 (docs/runbooks/deploy.md)
+    # 관리자 도구·관리 경로는 밖에서 막는다. 관리자 도구는 SSH 터널로 127.0.0.1:8080 에 붙어 쓴다 (docs/runbooks/deploy.md)
     location ^~ /admin   { return 404; }
     location ^~ /actuator { return 404; }
 
