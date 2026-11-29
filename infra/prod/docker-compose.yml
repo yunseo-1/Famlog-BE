@@ -1,8 +1,8 @@
 # FamLog 운영 구성 (사양서 13장 MVP: VM 1대 + Docker Compose, S22-1). 절차는 docs/runbooks/deploy.md
 #   실행: infra/prod/scripts/deploy.sh <커밋 SHA>   (이미지 태그를 정하고 pull → up 한다)
 #   비밀은 서버의 /opt/famlog/.env (infra/prod/.env.example 형식, 저장소에 넣지 않는다)
-# 밖으로는 Nginx 80·443 만 연다. API 는 127.0.0.1:8080 에만 열어 SSM 터널로 관리자 도구를 쓴다 (사양서 9.6).
-# 파일은 실제 S3 를 쓴다: 접근 키 없이 EC2 인스턴스 역할로 접근한다 (endpoint·키를 비운다).
+# 밖으로는 Nginx 80·443 만 연다. API 는 127.0.0.1:8080 에만 열어 SSH 터널로 관리자 도구를 쓴다 (사양서 9.6).
+# 파일은 실제 S3 를 쓴다: 서버 전용 IAM 사용자의 접근 키로 접근한다 (endpoint 는 비운다).
 name: famlog-prod
 
 x-logging: &logging
@@ -66,7 +66,7 @@ services:
       FAMLOG_PLACE_KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY:-}
       FAMLOG_MEDIA_S3_BUCKET: ${S3_BUCKET_MEDIA}
       FAMLOG_MEDIA_S3_REGION: ${S3_REGION:-ap-northeast-2}
-      # AWS S3 면 비운다 (인스턴스 역할). S3 호환 저장소를 쓰거나 로컬에서 시험할 때만 채운다
+      # AWS S3 면 endpoint 는 비운다. S3 호환 저장소를 쓰거나 로컬에서 시험할 때만 채운다
       FAMLOG_MEDIA_S3_ENDPOINT: ${S3_ENDPOINT:-}
       FAMLOG_MEDIA_S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-}
       FAMLOG_MEDIA_S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
@@ -147,7 +147,7 @@ services:
       - ../prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
     ports:
-      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"   # SSM 터널로만 본다
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"   # SSH 터널로만 본다
     mem_limit: 384m
     restart: unless-stopped
     <<: *logging

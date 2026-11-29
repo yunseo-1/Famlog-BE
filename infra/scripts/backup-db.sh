@@ -4,7 +4,8 @@
 # 사용: sh infra/scripts/backup-db.sh
 #   필요: infra/.env 의 POSTGRES_USER·POSTGRES_DB·BACKUP_PASSPHRASE (값은 출력하지 않는다)
 #   선택: BACKUP_DIR (기본 ~/famlog-backups), BACKUP_RETENTION_DAYS (기본 7)
-#         BACKUP_S3_URI (예: s3://famlog-backup-xxx/db): 서버 밖 사본. aws CLI·인스턴스 역할 필요, 버킷 수명 규칙으로 지운다
+#         BACKUP_S3_URI (예: s3://famlog-backup-xxx/db): 서버 밖 사본. aws CLI 필요, 버킷 수명 규칙으로 지운다
+#           자격 증명: .env 에 S3_ACCESS_KEY·S3_SECRET_KEY 가 있으면 그 키 (운영 Lightsail), 없으면 aws CLI 기본값(인스턴스 역할 등)
 #         BACKUP_METRICS_DIR: 성공 시각을 Prometheus 형식으로 남긴다 (운영 node-exporter → BackupStale 알림)
 #   매일: cron 예) 0 3 * * * cd /opt/famlog && sh infra/scripts/backup-db.sh >> /var/log/famlog-backup.log 2>&1
 set -eu
@@ -56,6 +57,11 @@ echo "백업 완료: $(basename "$OUT") (${SIZE} bytes), 보관 ${RETENTION_DAYS
 
 # 서버 밖 사본 (암호화된 파일 그대로). 실패하면 cron 로그에 남도록 0 이 아닌 값으로 끝낸다
 if [ -n "$BACKUP_S3_URI" ]; then
+  if [ -n "$(env_value S3_ACCESS_KEY)" ]; then
+    AWS_ACCESS_KEY_ID=$(env_value S3_ACCESS_KEY) AWS_SECRET_ACCESS_KEY=$(env_value S3_SECRET_KEY)
+    AWS_DEFAULT_REGION=$(env_value S3_REGION)
+    export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-ap-northeast-2}"
+  fi
   aws s3 cp --only-show-errors "$OUT" "$BACKUP_S3_URI/$(basename "$OUT")"
   aws s3 cp --only-show-errors "$OUT.sha256" "$BACKUP_S3_URI/$(basename "$OUT").sha256"
   echo "서버 밖 사본 올림: $BACKUP_S3_URI/$(basename "$OUT")"

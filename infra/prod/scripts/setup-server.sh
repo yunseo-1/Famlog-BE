@@ -1,5 +1,5 @@
 #!/bin/sh
-# 새 운영 서버 준비 (S22-1, Ubuntu 24.04 LTS EC2). SSM 세션에서 root 로 한 번 실행한다. 여러 번 실행해도 된다.
+# 새 운영 서버 준비 (S22-1, Ubuntu 24.04 LTS Lightsail). 브라우저 SSH 에서 root 로 한 번 실행한다. 여러 번 실행해도 된다.
 #   curl -fsSL https://raw.githubusercontent.com/yunseo-1/Famlog-BE/main/infra/prod/scripts/setup-server.sh | sudo sh
 # 하는 일: Docker·Compose·AWS CLI 설치, 스왑 2GB, /opt/famlog 폴더, 저장소 받기, cron·로그 회전 등록, .env 만들기
 set -eu
@@ -52,4 +52,4 @@ cat > /etc/logrotate.d/famlog <<'EOF'
 EOF
 
 sh "$FAMLOG_HOME/app/infra/prod/scripts/init-env.sh"
-echo "서버 준비 완료. 다음: docs/runbooks/deploy.md 의 '비밀 채우기' → GitHub Actions 배포"
+echo "서버 준비 완료. 다음: docs/runbooks/deploy.md 의 '비밀 채우기' → SSM 등록(register-ssm.sh) → GitHub Actions 배포"

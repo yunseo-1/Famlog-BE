@@ -125,6 +125,7 @@
 | 11/20 | S20-3: 복구는 로그인 403 `ACCOUNT_PENDING_DELETION` → `restore:true` 재로그인(사양서 `/users/me/restore` 대신). 유예 중 그룹 자격 유지, 혼자인 그룹은 함께 삭제 예정·복구 시 되살림, 사진·동영상 삭제는 선택(위치는 항상 삭제). 웹은 정적 안내 + 이메일 → 관리자 대리 삭제. 삭제 예정 그룹의 실제 파기 배치는 S20-5 | 사용자 결정 |
 | 11/22 | S20-4: 내보내기는 서버 배치가 ZIP(JSON + 7일 원본 링크)을 만들어 S3에 둔다. 메시지·사진은 나간 그룹 포함, 일정·할 일·장소는 지금 속한 그룹만. 할 일·동의 내역도 넣음. 준비 후 24시간 안 재요청 429(실패는 제외), 실패 3번 재시도. 웹 삭제 안내에 설정 진입점(채팅 탭 톱니바퀴) 추가 | 사용자 결정 |
 | 11/22 | S20-5를 S20-5-1(그룹 파기·미디어 정리·보관 기간)과 S20-5-2(PEL 회수·푸시 재시도·멈춘 요청·관리자 운영 배너)로 나눔. 그룹 파기는 데이터 전부 삭제 + 기록용 행(DELETED, "삭제된 그룹")만 남김. 위치 확인자료 6개월, 삭제된 메시지의 미디어는 매시 배치(신고된 것은 신고 보관 기간 동안 남김) | 사용자 결정 |
+| 11/29 | 계획 변경: Play 출시 보류, **가족 전용으로 먼저 운영**하고 괜찮으면 출시. 서버를 Lightsail 4GB(월 $24)로 바꿈 → S3는 서버 전용 IAM 사용자 키, 배포는 SSM 하이브리드 노드 Run Command(SSH는 Lightsail 브라우저 SSH만), 관리자 도구는 필요할 때 SSH 터널. 앱 배포는 Firebase App Distribution. Play 준비(S22-2)는 출시 때. 내 주변 장소는 켜 둠 | 사용자 결정 |
 | 11/25 | 사양서 v2.1: 앨범·이야기·영상을 v1.0에 넣고(S23~S25), 운영 서버 최소 구성과 Play 비공개 테스트를 S23 전에 먼저 시작. S22-1 운영 배포: AWS 서울 EC2 t3.medium + Docker Compose(DB·Redis 같은 VM), S3(인스턴스 역할, 키 없음), Nginx + Let's Encrypt, 도메인 `famlog.kr`(.com·.net·.app은 이미 등록됨), 운영 키는 서버에서 새로 생성, GHCR 이미지 + production 승인 + SSM(OIDC, SSH 닫음), 80·443만 공개·`/admin`은 SSM 터널, 알림 Discord·AWS Budgets 80%, 백업 매일 + 백업 버킷 30일, gitleaks | 사용자 결정 |
 | 11/24 | AI 분석 대화 멈춤 30초 → 5초 (PR #32). S21을 S21-1 보안 테스트 → S21-2 관측(micrometer-registry-prometheus 승인, 관리 포트 분리, 알림 받을 곳은 S22) → S21-3 백업(로컬 7일·openssl 암호화)·runbook(이 레포 → 문서 레포 복사)으로 나눔. T8은 기록된 평가 재계산(무료)으로 확인 | 사용자 결정 |
 
@@ -199,8 +200,8 @@
 | S21-1 | 보안 테스트 SEC-T1(엔드포인트 목록에서 자동 생성)·T2·T9(카나리·로그 검사 CI) | ✅ PR #33 |
 | S21-2 | Prometheus 메트릭(관리 포트 8091)·운영 게이지·사건 카운터, 알림 규칙 10개, monitoring 프로필 | ✅ PR #34 |
 | S21-3 | DB 백업·복구 스크립트(암호화·7일), 복구 리허설, runbook(backup·incident), 관리자 세션 폐기 API | ✅ PR #35 |
-| S22-1a | 운영 구성(API Dockerfile, 운영 Compose·Nginx TLS, 서버 준비·비밀·배포·인증서 스크립트, AWS 정책), 배포 워크플로(승인·SSM), gitleaks, 서버 자원·백업 알림, runbook(deploy) | ✅ 이번 PR |
-| S22-1b | 실제 AWS·도메인 준비, 첫 배포, 인증서, 운영 확인 체크리스트, 앱에 운영 주소 전달 | 다음 |
+| S22-1a | 운영 구성(API Dockerfile, 운영 Compose·Nginx TLS, 서버 준비·비밀·배포·인증서 스크립트, AWS 정책), 배포 워크플로(승인·SSM), gitleaks, 서버 자원·백업 알림, runbook(deploy) | ✅ PR #36 |
+| S22-1b | 가족 전용 Lightsail 전환(S3 키·SSM 하이브리드 등록·runbook) → 실제 AWS·도메인 준비, 첫 배포, 인증서, 운영 확인 체크리스트, 앱에 운영 주소 전달 | 🚧 진행 중 |
 | S20~S22 | (다음) 설정·개인정보·신고, 보안 테스트, 출시 준비 | 다음 (S20) |
 | S20~S22 | 설정·개인정보, 보안 테스트, 출시 준비 | |
 
@@ -542,7 +543,8 @@
 
 - 구성: `infra/prod/docker-compose.yml` (nginx·api·worker·postgres·redis·prometheus·alertmanager·node-exporter, certbot은 tools 프로필). 프로젝트 이름 `famlog-prod`라 로컬 `famlog`와 겹치지 않는다
 - 이미지: `ghcr.io/yunseo-1/famlog-{api,worker,postgres}:<커밋 SHA>`. API 이미지는 루트 `Dockerfile`(JRE 21, uid 10001, `/readyz` 헬스체크)
-- 서버: `/opt/famlog/{app,.env,secrets,backups,metrics}`. `setup-server.sh` → `init-env.sh`(운영 키 생성, 값 출력 없음) → Actions 배포 → `init-cert.sh`
+- 서버(11/29부터 Lightsail 4GB, 가족 전용): `/opt/famlog/{app,.env,secrets,backups,metrics}`. `setup-server.sh` → `init-env.sh`(운영 키 생성, 값 출력 없음) → `register-ssm.sh`(하이브리드 노드, 태그 `famlog-role=prod`) → Actions 배포 → `init-cert.sh`
+- S3는 서버 전용 IAM 사용자 `famlog-server` 키(`S3_ACCESS_KEY`·`S3_SECRET_KEY`, 두 버킷만). 백업 스크립트도 이 키로 사본을 올린다
 - 배포: `deploy.yml`(backend-test 통과 → 이미지 → production 승인 → SSM `deploy.sh <SHA>`). `deploy.sh`는 배포 전 백업 → `up --wait` → `/readyz`. 교체 전에 실패하면 태그를 되돌린다. 되돌리기는 이전 SHA로 Run workflow
 - Nginx: TLS 1.2+, HSTS 한 번(API 쪽 헤더 숨김), `/admin`·`/actuator` 404, `X-Forwarded-For`는 앱 값 대신 실제 접속 IP로 덮어씀, `/ws` 1시간
 - 운영 초대 링크는 `https://famlog.kr/invite/` (환경 변수, App Links `assetlinks.json`은 S22-2). 로컬 기본값 `famlog.app`은 남의 도메인이라 운영에서 쓰지 않는다

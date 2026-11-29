@@ -11,7 +11,7 @@ echo "$SHA" | grep -Eq '^[0-9a-f]{7,40}$' || fail "사용: deploy.sh <커밋 SHA
 [ -f "$ENV_FILE" ] || fail "$ENV_FILE 가 없습니다 (init-env.sh)"
 
 for key in FAMLOG_DOMAIN FAMLOG_IMAGE_REPO POSTGRES_PASSWORD REDIS_PASSWORD JWT_PRIVATE_KEY FAMLOG_ADMIN_TOKEN \
-    BACKUP_PASSPHRASE S3_BUCKET_MEDIA; do
+    BACKUP_PASSPHRASE S3_BUCKET_MEDIA S3_ACCESS_KEY S3_SECRET_KEY; do
   [ -n "$(env_value "$key")" ] || fail "$ENV_FILE 에 $key 가 비어 있습니다"
 done
 SECRETS_DIR=$(env_value FAMLOG_SECRETS_DIR)

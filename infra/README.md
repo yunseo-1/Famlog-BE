@@ -94,7 +94,7 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env --profile monit
 ## 운영 (S22-1)
 
 운영 구성은 `prod/` (Compose·Nginx·스크립트·AWS 정책). 절차는 `docs/runbooks/deploy.md`.
-로컬 구성과 다른 점: SeaweedFS 대신 실제 S3(인스턴스 역할), Nginx(TLS) 앞단, 이미지는 GHCR 에서 받는다, 모니터링을 항상 띄운다.
+로컬 구성과 다른 점: SeaweedFS 대신 실제 S3(서버 전용 IAM 사용자 키), Nginx(TLS) 앞단, 이미지는 GHCR 에서 받는다, 모니터링을 항상 띄운다.
 
 ## 알아둘 점
 
