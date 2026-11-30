@@ -115,6 +115,23 @@ class PushTest extends PushIntegrationTest {
     }
 
     @Test
+    void 웹_앱_기기로는_WEB_플랫폼으로_보내고_앱_기기는_그대로다() throws Exception {
+        String sonBrowser = newToken();
+        long webSession = createSession(son, "WEB");
+        registerToken(son, webSession, sonBrowser);
+        assertThat(jdbcTemplate.queryForObject("SELECT platform FROM device_tokens WHERE fcm_token = ?", String.class,
+                sonBrowser)).isEqualTo("WEB");
+
+        MessageResponse sent = send(groupId, mom, "저녁 먹자");
+
+        PushMessage toBrowser = pushSender.await(sonBrowser, chatMessage(sent.id()));
+        assertThat(toBrowser.platform()).isEqualTo(com.famlog.auth.domain.Platform.WEB);
+        assertThat(toBrowser.data()).containsEntry("body", "저녁 먹자");
+        assertThat(pushSender.await(sonToken, chatMessage(sent.id())).platform())
+                .isEqualTo(com.famlog.auth.domain.Platform.ANDROID);
+    }
+
+    @Test
     void 미리보기를_숨긴_사람에게는_본문_키_자체가_없다() throws Exception {
         patchSettings(son, "{\"previewHidden\":true}");
 

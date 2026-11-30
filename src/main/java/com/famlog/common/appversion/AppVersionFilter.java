@@ -16,7 +16,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 강제 업데이트 (사양서 11.1 X-App-Version·X-Platform, 14장): 앱 버전이 그 플랫폼의 최소 지원 버전보다 낮으면 426 UPGRADE_REQUIRED.
- * 헤더가 없으면(테스트·curl·웹) 통과시킨다. GET /app/config 는 업데이트 화면을 띄울 수 있게 언제나 통과시킨다
+ * 헤더가 없으면(테스트·curl·웹) 통과시킨다. 웹 앱(X-Platform: WEB)은 배포가 곧 최신이라 보지 않는다.
+ * GET /app/config 는 업데이트 화면을 띄울 수 있게 언제나 통과시킨다
  */
 @RequiredArgsConstructor
 public class AppVersionFilter extends OncePerRequestFilter {
@@ -24,6 +25,7 @@ public class AppVersionFilter extends OncePerRequestFilter {
     public static final String VERSION_HEADER = "X-App-Version";
     public static final String PLATFORM_HEADER = "X-Platform";
     static final String CONFIG_PATH = "/api/v1/app/config";
+    static final String WEB = "WEB";
 
     private final AppVersions appVersions;
     private final ErrorResponseWriter errorResponseWriter;
@@ -31,7 +33,8 @@ public class AppVersionFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return request.getHeader(VERSION_HEADER) == null || !path.startsWith("/api/") || path.equals(CONFIG_PATH);
+        return request.getHeader(VERSION_HEADER) == null || !path.startsWith("/api/") || path.equals(CONFIG_PATH)
+                || WEB.equalsIgnoreCase(request.getHeader(PLATFORM_HEADER));
     }
 
     @Override

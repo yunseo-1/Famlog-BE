@@ -20,9 +20,13 @@ public abstract class PushIntegrationTest extends ChatIntegrationTest {
 
     /** 로그인한 기기(세션) 행을 바로 만든다 */
     protected long createSession(long userId) {
+        return createSession(userId, "ANDROID");
+    }
+
+    protected long createSession(long userId, String platform) {
         return jdbcTemplate.queryForObject("INSERT INTO user_sessions (user_id, device_id, device_name, platform, "
-                + "expires_at) VALUES (?, ?, '테스트폰', 'ANDROID', now() + interval '14 days') RETURNING id",
-                Long.class, userId, "device-" + randomId());
+                + "expires_at) VALUES (?, ?, '테스트폰', ?, now() + interval '14 days') RETURNING id",
+                Long.class, userId, "device-" + randomId(), platform);
     }
 
     /** 그 세션으로 인증된 요청 */

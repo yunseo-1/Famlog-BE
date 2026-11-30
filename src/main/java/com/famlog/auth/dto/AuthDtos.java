@@ -71,6 +71,26 @@ public final class AuthDtos {
         }
     }
 
+    public record KakaoWebTokenRequest(
+            @Schema(description = "카카오 인가 코드 (Redirect URI 로 받은 code)") @NotBlank @Size(max = 1024) String code,
+            @Schema(description = "인가 요청에 쓴 Redirect URI. 서버에 등록된 것만 받는다", example = "https://app.famlog.kr/auth/kakao")
+            @NotBlank @Size(max = 512) String redirectUri) {
+
+        @Override
+        public String toString() {
+            return "KakaoWebTokenRequest[redirectUri=" + redirectUri + "]";
+        }
+    }
+
+    public record KakaoWebTokenResponse(
+            @Schema(description = "카카오 액세스 토큰. 로그인·가입 API 의 providerToken 으로 쓴다") String providerToken) {
+
+        @Override
+        public String toString() {
+            return "KakaoWebTokenResponse[]";
+        }
+    }
+
     public record TokenResponse(String accessToken, Instant accessTokenExpiresAt, String refreshToken,
             Instant refreshTokenExpiresAt) {
 

@@ -1,0 +1,9 @@
+[
+  {
+    "AllowedOrigins": ["https://app.famlog.kr"],
+    "AllowedMethods": ["GET", "PUT", "HEAD"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]

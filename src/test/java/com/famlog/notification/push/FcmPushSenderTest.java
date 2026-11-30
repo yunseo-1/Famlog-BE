@@ -25,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import com.famlog.auth.domain.Platform;
 import com.famlog.common.metrics.FamlogMetrics;
 
 import io.micrometer.core.instrument.Metrics;
@@ -37,6 +38,7 @@ class FcmPushSenderTest {
 
     private final List<Duration> sleeps = new ArrayList<>();
     private MockRestServiceServer server;
+    private RestClient restClient;
     private FcmPushSender sender;
 
     /** 단위 테스트에는 Spring 레지스트리가 없으므로 전역 레지스트리에 잠깐 붙인다 */
@@ -53,7 +55,8 @@ class FcmPushSenderTest {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://fcm.test");
         server = MockRestServiceServer.bindTo(builder).build();
         sleeps.clear();
-        sender = new FcmPushSender(builder.build(), "famlog-test", () -> "oauth-access-token", sleeps::add);
+        restClient = builder.build();
+        sender = new FcmPushSender(restClient, "famlog-test", () -> "oauth-access-token", sleeps::add);
     }
 
     @Test
@@ -123,6 +126,47 @@ class FcmPushSenderTest {
         assertThat(sleeps).containsExactly(Duration.ofSeconds(3), Duration.ofSeconds(10));
         assertThat(Metrics.counter(FamlogMetrics.PUSH_FAILURES, "reason", "gave_up").count())
                 .isEqualTo(gaveUpBefore + 1);
+        server.verify();
+    }
+
+    @Test
+    void 웹_앱_기기에는_data_에_더해_화면에_보일_webpush_알림을_붙인다() {
+        FcmPushSender webSender = new FcmPushSender(restClient, "famlog-test", () -> "oauth-access-token",
+                sleeps::add, "https://app.famlog.test");
+        server.expect(requestTo(SEND_URL))
+                .andExpect(jsonPath("$.message.token").value("browser-token"))
+                .andExpect(jsonPath("$.message.data.body").value("저녁 먹자"))
+                .andExpect(jsonPath("$.message.android").doesNotExist())
+                .andExpect(jsonPath("$.message.webpush.headers.Urgency").value("high"))
+                .andExpect(jsonPath("$.message.webpush.notification.title").value("우리 가족"))
+                .andExpect(jsonPath("$.message.webpush.notification.body").value("엄마: 저녁 먹자"))
+                .andExpect(jsonPath("$.message.webpush.notification.icon")
+                        .value("https://app.famlog.test/icons/icon-192.png"))
+                .andExpect(jsonPath("$.message.webpush.notification.silent").doesNotExist())
+                .andExpect(jsonPath("$.message.webpush.fcm_options.link")
+                        .value("https://app.famlog.test/open?type=CHAT_MESSAGE&groupId=7&messageId=99"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        PushMessage message = new PushMessage("browser-token", Map.of("type", "CHAT_MESSAGE", "groupId", "7",
+                "groupName", "우리 가족", "messageId", "99", "messageType", "TEXT", "senderName", "엄마",
+                "body", "저녁 먹자", "silent", "false"), Platform.WEB);
+        assertThat(webSender.send(List.of(message))).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void 미리보기를_숨긴_웹_기기에는_기본_문구만_가고_방해_금지면_조용히_띄운다() {
+        server.expect(requestTo(SEND_URL))
+                .andExpect(jsonPath("$.message.data.body").doesNotExist())
+                .andExpect(jsonPath("$.message.webpush.notification.body").value("새 메시지가 있어요"))
+                .andExpect(jsonPath("$.message.webpush.notification.silent").value(true))
+                .andExpect(jsonPath("$.message.webpush.fcm_options").doesNotExist())   // 웹 앱 주소가 없으면 링크 없음
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        PushMessage message = new PushMessage("browser-token", Map.of("type", "CHAT_MESSAGE", "groupId", "7",
+                "groupName", "우리 가족", "messageType", "TEXT", "senderName", "엄마", "silent", "true"),
+                Platform.WEB);
+        assertThat(sender.send(List.of(message))).isEmpty();
         server.verify();
     }
 

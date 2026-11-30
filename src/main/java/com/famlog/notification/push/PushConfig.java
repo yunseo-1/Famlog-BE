@@ -10,6 +10,8 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.web.client.RestClient;
 
+import com.famlog.common.web.WebAppProperties;
+
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -22,7 +24,7 @@ import lombok.extern.slf4j.Slf4j;
 public class PushConfig {
 
     @Bean
-    PushSender pushSender(PushProperties properties) {
+    PushSender pushSender(PushProperties properties, WebAppProperties webAppProperties) {
         if (!properties.fcmEnabled()) {
             log.info("FCM 키가 설정되지 않아 푸시를 보내지 않습니다 (famlog.push.credentials-path)");
             return new LoggingPushSender();
@@ -34,7 +36,8 @@ public class PushConfig {
                 .baseUrl(properties.fcmBaseUrl())
                 .requestFactory(requestFactory)
                 .build();
-        return FcmPushSender.fromServiceAccount(expandHome(properties.credentialsPath()), restClient);
+        return FcmPushSender.fromServiceAccount(expandHome(properties.credentialsPath()), restClient,
+                webAppProperties.appUrl());
     }
 
     /** ~/ 로 시작하면 홈 디렉터리로 바꾼다 (.env 에 ~/.famlog/... 로 적어도 되게) */

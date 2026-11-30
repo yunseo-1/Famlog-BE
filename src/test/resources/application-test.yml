@@ -11,6 +11,15 @@ logging:
 famlog:
   admin:
     token: test-admin-token
+  web:
+    allowed-origins: https://app.famlog.test
+    app-url: https://app.famlog.test
+    android:
+      sha256-cert-fingerprints: "AA:BB:CC:DD"
+  social:
+    kakao:
+      rest-api-key: test-rest-api-key
+      web-redirect-uris: https://app.famlog.test/auth/kakao
   account:
     purge-enabled: false
   data-export:

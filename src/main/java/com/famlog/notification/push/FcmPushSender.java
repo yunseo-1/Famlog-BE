@@ -20,6 +20,7 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import com.famlog.auth.domain.Platform;
 import com.famlog.common.metrics.FamlogMetrics;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.ServiceAccountCredentials;
@@ -31,6 +32,7 @@ import lombok.extern.slf4j.Slf4j;
  * FCM HTTP v1 발송기. 서비스 계정 키로 OAuth 토큰을 받아 기기마다 messages:send 를 부른다.
  * <ul>
  * <li>data 메시지만 보낸다 (notification 없음, Android 우선순위 HIGH). 채널 선택·묶음·화면에 있을 때 숨기기는 앱이 한다</li>
+ * <li>WEB 기기(웹 앱, S22-3)에는 data 에 더해 화면에 보일 webpush 알림을 붙인다 ({@link WebPushNotification})</li>
  * <li>404 UNREGISTERED, 403 SENDER_ID_MISMATCH, 400 INVALID_ARGUMENT(토큰 형식)는 쓸 수 없는 토큰으로 돌려준다</li>
  * <li>429·5xx·네트워크 오류는 3번까지 보낸다 (1초, 2초 뒤. Retry-After 가 있으면 그만큼, 최대 10초). 메모리에서만 다시 보낸다</li>
  * <li>로그에는 상태 코드만 남긴다 (토큰·본문·응답 본문을 남기지 않는다). 실패는 famlog.push.failures{reason} 로 센다</li>
@@ -53,24 +55,35 @@ public class FcmPushSender implements PushSender {
     private final String projectId;
     private final Supplier<String> accessToken;
     private final Sleeper sleeper;
+    private final String webAppUrl;
 
-    FcmPushSender(RestClient restClient, String projectId, Supplier<String> accessToken) {
-        this(restClient, projectId, accessToken, duration -> Thread.sleep(duration));
+    FcmPushSender(RestClient restClient, String projectId, Supplier<String> accessToken, String webAppUrl) {
+        this(restClient, projectId, accessToken, duration -> Thread.sleep(duration), webAppUrl);
     }
 
     FcmPushSender(RestClient restClient, String projectId, Supplier<String> accessToken, Sleeper sleeper) {
+        this(restClient, projectId, accessToken, sleeper, null);
+    }
+
+    FcmPushSender(RestClient restClient, String projectId, Supplier<String> accessToken, Sleeper sleeper,
+            String webAppUrl) {
         this.restClient = restClient;
         this.projectId = projectId;
         this.accessToken = accessToken;
         this.sleeper = sleeper;
+        this.webAppUrl = webAppUrl;
     }
 
-    /** 서비스 계정 키 파일로 만든다. 프로젝트 ID는 키 파일에서 읽는다 */
-    public static FcmPushSender fromServiceAccount(Path credentialsPath, RestClient restClient) {
+    /**
+     * 서비스 계정 키 파일로 만든다. 프로젝트 ID는 키 파일에서 읽는다
+     *
+     * @param webAppUrl 웹 푸시를 누르면 열 웹 앱 주소. 없으면 null
+     */
+    public static FcmPushSender fromServiceAccount(Path credentialsPath, RestClient restClient, String webAppUrl) {
         try (InputStream in = Files.newInputStream(credentialsPath)) {
             ServiceAccountCredentials account = ServiceAccountCredentials.fromStream(in);
             GoogleCredentials credentials = account.createScoped(SCOPE);
-            return new FcmPushSender(restClient, account.getProjectId(), () -> tokenOf(credentials));
+            return new FcmPushSender(restClient, account.getProjectId(), () -> tokenOf(credentials), webAppUrl);
         } catch (IOException e) {
             throw new IllegalStateException("FCM 서비스 계정 키를 읽지 못했습니다: " + e.getClass().getSimpleName(), e);
         }
@@ -136,12 +149,22 @@ public class FcmPushSender implements PushSender {
                 .uri("/v1/projects/{projectId}/messages:send", projectId)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken.get())
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("message", Map.of(
-                        "token", message.token(),
-                        "data", message.data(),
-                        "android", Map.of("priority", "HIGH"))))
+                .body(Map.of("message", body(message)))
                 .retrieve()
                 .toBodilessEntity();
+    }
+
+    private Map<String, Object> body(PushMessage message) {
+        if (message.platform() == Platform.WEB) {
+            return Map.of(
+                    "token", message.token(),
+                    "data", message.data(),
+                    "webpush", WebPushNotification.of(message.data(), webAppUrl));
+        }
+        return Map.of(
+                "token", message.token(),
+                "data", message.data(),
+                "android", Map.of("priority", "HIGH"));
     }
 
     /** Retry-After(초)가 있으면 그만큼(최대 10초), 없으면 1초·2초 */
