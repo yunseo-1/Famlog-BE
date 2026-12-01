@@ -22,14 +22,28 @@ public class SocialLoginConfig {
     @Bean
     KakaoTokenVerifier kakaoTokenVerifier(SocialLoginProperties properties) {
         SocialLoginProperties.Kakao kakao = properties.kakao();
+        RestClient restClient = restClient(kakao == null ? "https://kapi.kakao.com" : kakao.baseUrl());
+        return new KakaoTokenVerifier(restClient, kakao == null ? null : kakao.appId());
+    }
+
+    @Bean
+    KakaoWebTokenExchanger kakaoWebTokenExchanger(SocialLoginProperties properties) {
+        SocialLoginProperties.Kakao kakao = properties.kakao();
+        if (kakao == null) {
+            return new KakaoWebTokenExchanger(restClient("https://kauth.kakao.com"), null, null, List.of());
+        }
+        return new KakaoWebTokenExchanger(restClient(kakao.authBaseUrl()), kakao.restApiKey(), kakao.clientSecret(),
+                kakao.webRedirectUris());
+    }
+
+    private static RestClient restClient(String baseUrl) {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
         requestFactory.setReadTimeout(READ_TIMEOUT);
-        RestClient restClient = RestClient.builder()
-                .baseUrl(kakao == null ? "https://kapi.kakao.com" : kakao.baseUrl())
+        return RestClient.builder()
+                .baseUrl(baseUrl)
                 .requestFactory(requestFactory)
                 .build();
-        return new KakaoTokenVerifier(restClient, kakao == null ? null : kakao.appId());
     }
 
     /** Google 공개 키는 첫 검증 때 가져와 캐시한다 (기동 시 외부 호출 없음) */

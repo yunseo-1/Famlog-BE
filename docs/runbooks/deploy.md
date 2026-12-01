@@ -43,6 +43,7 @@ Prometheus · Alertmanager(→ Discord) · node-exporter: 서버 안에서만 (S
 
 1. `famlog.kr` 구매 (가비아 등 .kr 등록 대행). 자동 연장을 켠다.
 2. 서버 고정 IP 를 받은 뒤(2.4) DNS 에 A 레코드 두 개: `famlog.kr`, `api.famlog.kr` → 고정 IP.
+3. 웹 앱(아이폰 가족용, S22-3)은 GitHub Pages 가 서비스한다: CNAME `app.famlog.kr` → `<GitHub 계정>.github.io` (Famlog-Web 저장소 설정 > Pages 에서 사용자 도메인 `app.famlog.kr`, HTTPS 강제).
 
 ### 2.2 S3 버킷 두 개
 
@@ -51,7 +52,9 @@ Prometheus · Alertmanager(→ Discord) · node-exporter: 서버 안에서만 (S
 | `famlog-media-<임의 문자>` | 사진·동영상 | 퍼블릭 액세스 차단·기본 암호화(SSE-S3)·버전 관리 끔 (모두 기본값) |
 | `famlog-backup-<임의 문자>` | DB 백업 사본 | 위와 같음 + 수명 주기 규칙: 접두사 `db/`, 현재 버전 30일 뒤 만료 (`infra/prod/aws/backup-bucket-lifecycle.json` 과 같은 내용) |
 
-앱은 Presigned URL 로 S3 에 직접 올리고 받는다 (Android 앱이라 CORS 설정은 필요 없다).
+앱은 Presigned URL 로 S3 에 직접 올리고 받는다. Android 앱은 CORS 가 필요 없지만 **웹 앱(브라우저)은 필요하다**:
+미디어 버킷 > 권한(Permissions) > CORS(Cross-origin resource sharing) > 편집 → `infra/prod/aws/media-bucket-cors.json` 내용을 붙여 넣는다
+(`https://app.famlog.kr` 에서 GET·PUT·HEAD 만). 백업 버킷에는 넣지 않는다.
 
 ### 2.3 서버 전용 IAM 사용자 (S3 접근 키)
 
@@ -124,7 +127,10 @@ sudo nano /opt/famlog/.env
 | `S3_BUCKET_MEDIA` | 2.2 의 미디어 버킷 |
 | `S3_ACCESS_KEY`·`S3_SECRET_KEY` | 2.3 의 접근 키 |
 | `BACKUP_S3_URI` | `s3://famlog-backup-xxxx/db` |
-| `KAKAO_APP_ID`·`GOOGLE_CLIENT_ID`·`KAKAO_REST_API_KEY` | 로컬과 같은 앱 값 (릴리스 키 해시·SHA-1 은 앱 쪽에서 콘솔에 추가) |
+| `KAKAO_APP_ID`·`GOOGLE_CLIENT_ID`·`KAKAO_REST_API_KEY` | 로컬과 같은 앱 값 (릴리스 키 해시·SHA-1 은 앱 쪽에서 콘솔에 추가). `GOOGLE_CLIENT_ID` 는 Android 용 웹(서버) ID 와 웹 앱 ID 를 쉼표로 |
+| `KAKAO_CLIENT_SECRET` | 카카오 > 보안 > Client Secret 을 **켰을 때만**. 꺼져 있으면 비워 둔다 |
+| `WEB_APP_URL` | 기본값 `https://app.famlog.kr` 그대로. 카카오 디벨로퍼스 > 카카오 로그인 > Redirect URI 에 `https://app.famlog.kr/auth/kakao` 를 등록한다 |
+| `ANDROID_CERT_SHA256` | App Distribution 으로 나눠 주는 APK 서명 키의 SHA-256 지문 (`AA:BB:…`). 비우면 초대 링크가 앱 대신 웹 안내 페이지로 열린다 |
 | `ANTHROPIC_API_KEY` | **운영용 키를 새로 만든다** (Console 에서 이름 `famlog-prod`, 사용 한도 설정) |
 
 파일 두 개 (붙여넣고 엔터 → Ctrl+D):
@@ -216,6 +222,8 @@ tail -n 20 /var/log/famlog-backup.log                       # 백업 결과
 - [ ] Fleet Manager 노드 온라인 + 태그 `famlog-role=prod`, 배포 워크플로 성공
 - [ ] 앱(릴리스 빌드, App Distribution): 로그인 → 그룹 → 채팅(실시간) → 사진 → 푸시
 - [ ] 계정 삭제 안내 `https://famlog.kr/account-deletion` 열림 (출시 때 Play 등록용)
+- [ ] 초대 안내 `https://famlog.kr/invite/ABCDEFGH` 열림(noindex), `/.well-known/assetlinks.json` 에 패키지·지문, Nginx 접속 기록에 `/invite/` 가 없다
+- [ ] 웹 앱 `https://app.famlog.kr`: 카카오 로그인 → 채팅(실시간) → 사진 올리기(버킷 CORS) → 홈 화면 추가 뒤 웹 푸시
 - [ ] Prometheus 대상 `famlog-api`·`node` 가 up, `famlog_worker_alive` 1, 디스크 지표에 `mountpoint="/"` 가 있다
 - [ ] 첫 백업 뒤 `famlog_backup_last_success_timestamp_seconds` 가 보인다 (BackupStale 알림의 바탕)
 - [ ] Discord 시험 알림 (워커를 3분 멈췄다가 다시 켠다: `compose.sh stop worker` → `start worker`)
@@ -226,4 +234,4 @@ tail -n 20 /var/log/famlog-backup.log                       # 백업 결과
 ## 8. 나중에 출시할 때
 
 - 사용자가 늘면 EC2 `t3.medium` + 인스턴스 역할로 옮길 수 있다: `.env` 의 `S3_ACCESS_KEY`·`S3_SECRET_KEY` 를 비우고 `deploy.sh`·`init-env.sh` 의 필수 항목에서 빼면 AWS 기본 자격 증명(인스턴스 역할, IMDSv2 홉 제한 2)을 쓴다. 배포 역할 정책은 EC2·하이브리드 노드를 모두 허용한다.
-- Play 출시 준비(정책 문서, 데이터 보안 양식, assetlinks.json, 위치기반서비스 신고)는 S22-2 로 그때 한다.
+- Play 출시 준비(정책 문서, 데이터 보안 양식, 위치기반서비스 신고)는 S22-2 로 그때 한다. Play 앱 서명을 쓰면 Play 서명 키 지문을 `ANDROID_CERT_SHA256` 에 쉼표로 더한다.

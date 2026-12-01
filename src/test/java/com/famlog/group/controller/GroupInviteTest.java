@@ -49,7 +49,7 @@ class GroupInviteTest extends IntegrationTest {
 
         String code = AuthApi.read(body, "$.code");
         assertThat(code).matches("[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}");
-        assertThat(AuthApi.read(body, "$.link")).isEqualTo("https://famlog.app/invite/" + code);
+        assertThat(AuthApi.read(body, "$.link")).isEqualTo("https://famlog.kr/invite/" + code);
         String expiresAt = AuthApi.read(body, "$.expiresAt");
         assertThat(expiresAt).endsWith("+09:00");
         Duration validFor = Duration.between(Instant.now(), OffsetDateTime.parse(expiresAt).toInstant());

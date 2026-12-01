@@ -23,7 +23,7 @@ public record GroupProperties(
         @DefaultValue("20") int maxMembers,
         @DefaultValue("10") int maxGroupsPerUser,
         @DefaultValue("7d") Duration inviteTtl,
-        @DefaultValue("https://famlog.app/invite/") String inviteLinkBaseUrl,
+        @DefaultValue("https://famlog.kr/invite/") String inviteLinkBaseUrl,
         @DefaultValue("5") int inviteMaxFailures,
         @DefaultValue("10m") Duration inviteLockDuration,
         @DefaultValue("30d") Duration deletionGrace,

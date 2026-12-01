@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.famlog.auth.dto.AuthDtos.AuthResponse;
+import com.famlog.auth.dto.AuthDtos.KakaoWebTokenRequest;
+import com.famlog.auth.dto.AuthDtos.KakaoWebTokenResponse;
 import com.famlog.auth.dto.AuthDtos.LoginRequest;
 import com.famlog.auth.dto.AuthDtos.RefreshRequest;
 import com.famlog.auth.dto.AuthDtos.SignupRequest;
@@ -16,6 +18,7 @@ import com.famlog.auth.dto.AuthDtos.TokenResponse;
 import com.famlog.auth.service.AuthService;
 import com.famlog.auth.service.SessionTokenService;
 import com.famlog.auth.service.SignupCommand;
+import com.famlog.auth.social.KakaoWebTokenExchanger;
 import com.famlog.common.error.BusinessException;
 import com.famlog.common.error.ErrorCode;
 import com.famlog.user.domain.SocialProvider;
@@ -32,6 +35,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final SessionTokenService sessionTokenService;
+    private final KakaoWebTokenExchanger kakaoWebTokenExchanger;
 
     @Operation(summary = "소셜 로그인", description = "가입되지 않은 계정이면 404 USER_NOT_REGISTERED → 가입 API로")
     @PostMapping("/{provider}/login")
@@ -48,6 +52,14 @@ public class AuthController {
                 request.agreements().termsVersion(), request.agreements().privacyVersion());
         return AuthResponse.from(authService.signup(parseProvider(provider), request.providerToken(),
                 request.device().toDeviceInfo(), command));
+    }
+
+    @Operation(summary = "카카오 웹 로그인 토큰 교환", description = "웹 앱(S22-3) 전용. 카카오 인가 코드를 카카오 액세스 토큰으로 바꾼다."
+            + " 받은 providerToken 으로 POST /auth/kakao/login (가입 전이면 /signup) 을 부른다."
+            + " 등록되지 않은 redirectUri 는 400, 만료·재사용된 코드는 401 AUTH_INVALID")
+    @PostMapping("/kakao/web-token")
+    KakaoWebTokenResponse kakaoWebToken(@Valid @RequestBody KakaoWebTokenRequest request) {
+        return new KakaoWebTokenResponse(kakaoWebTokenExchanger.exchange(request.code(), request.redirectUri()));
     }
 
     @Operation(summary = "토큰 재발급", description = "Refresh 토큰을 교체한다. 같은 토큰으로 동시에 두 번 부르지 않는다")

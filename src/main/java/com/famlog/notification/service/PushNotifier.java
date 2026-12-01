@@ -33,7 +33,8 @@ class PushNotifier {
         }
         List<PushMessage> messages = tokenRepository.findUsable(dataByUser.keySet(), Instant.now(clock)).stream()
                 .filter(token -> !token.getSessionId().equals(excludeSessionId))
-                .map(token -> new PushMessage(token.getFcmToken(), dataByUser.get(token.getUserId())))
+                .map(token -> new PushMessage(token.getFcmToken(), dataByUser.get(token.getUserId()),
+                        token.getPlatform()))
                 .toList();
         if (messages.isEmpty()) {
             return;

@@ -435,6 +435,35 @@ paths:
       summary: 앱 설정
       tags:
       - app-config-controller
+  /api/v1/auth/kakao/web-token:
+    post:
+      description: "웹 앱(S22-3) 전용. 카카오 인가 코드를 카카오 액세스 토큰으로 바꾼다. 받은 providerToken 으\
+        로 POST /auth/kakao/login (가입 전이면 /signup) 을 부른다. 등록되지 않은 redirectUri 는 400,\
+        \ 만료·재사용된 코드는 401 AUTH_INVALID"
+      operationId: kakaoWebToken
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KakaoWebTokenRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KakaoWebTokenResponse"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 실패. code 로 원인을 구분한다
+      security: []
+      summary: 카카오 웹 로그인 토큰 교환
+      tags:
+      - auth-controller
   /api/v1/auth/logout:
     post:
       description: 이 기기의 세션을 폐기한다. 모르는 토큰이어도 204
@@ -3382,6 +3411,7 @@ components:
           enum:
           - ANDROID
           - IOS
+          - WEB
       required:
       - deviceId
       - platform
@@ -3589,6 +3619,29 @@ components:
           minLength: 0
       required:
       - code
+    KakaoWebTokenRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          description: 카카오 인가 코드 (Redirect URI 로 받은 code)
+          maxLength: 1024
+          minLength: 0
+        redirectUri:
+          type: string
+          description: 인가 요청에 쓴 Redirect URI. 서버에 등록된 것만 받는다
+          example: https://app.famlog.kr/auth/kakao
+          maxLength: 512
+          minLength: 0
+      required:
+      - code
+      - redirectUri
+    KakaoWebTokenResponse:
+      type: object
+      properties:
+        providerToken:
+          type: string
+          description: 카카오 액세스 토큰. 로그인·가입 API 의 providerToken 으로 쓴다
     LastMessage:
       type: object
       properties:
@@ -4472,6 +4525,7 @@ components:
           enum:
           - ANDROID
           - IOS
+          - WEB
         sessionId:
           type: integer
           format: int64
