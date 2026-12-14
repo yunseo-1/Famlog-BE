@@ -85,6 +85,9 @@ Lightsail 서버를 Systems Manager 에 직접 등록한다. Run Command 는 기
 1. IAM > 자격 증명 공급자 > OpenID Connect 추가: URL `https://token.actions.githubusercontent.com`, 대상 `sts.amazonaws.com`.
 2. 역할 `famlog-github-deploy`: 신뢰 정책 `infra/prod/aws/deploy-role-trust.json`, 인라인 정책 `infra/prod/aws/deploy-role-policy.json` (둘 다 `ACCOUNT_ID` 바꾸기).
    이 역할은 `famlog-role=prod` 태그가 붙은 서버에 `AWS-RunShellScript` 만 보낼 수 있고, `production` 환경의 워크플로만 쓸 수 있다.
+   신뢰 정책의 `sub` 는 `repo:yunseo-1@171217518/Famlog-BE@1454955071:environment:production` 이다.
+   이 저장소는 OIDC 토큰에 소유자·저장소 숫자 ID 가 붙는 형식(`use_immutable_subject`)을 쓴다. `repo:yunseo-1/Famlog-BE:...` 로 쓰면
+   `Not authorized to perform sts:AssumeRoleWithWebIdentity` 로 실패한다 (2026-12-08 첫 배포에서 확인).
 3. GitHub 저장소 > Settings:
    - Environments > `production` → Required reviewers 에 본인, Deployment branches 는 `main` 만.
    - Secrets and variables > Actions > Variables: `AWS_DEPLOY_ROLE_ARN` = 위 역할 ARN.
@@ -103,6 +106,7 @@ AWS Budgets > 월 예산 $50 → 실제 비용 80% 에 이메일 알림. Claude 
 
 Lightsail > 인스턴스 `famlog-prod` > **SSH 를 사용하여 연결** (브라우저 창, 사용자 `ubuntu`, 명령은 `sudo` 로).
 붙여넣기는 창 오른쪽 아래 클립보드 아이콘에 넣은 뒤 마우스 오른쪽(또는 Ctrl+Shift+V).
+브라우저 SSH 는 한글 출력이 깨지고 Ctrl 키(Ctrl+D·Ctrl+W 등)가 잘 먹지 않는다. 숫자·영문 결과로 확인하고, 입력은 아래처럼 Enter 로 끝나는 방식을 쓴다.
 
 ### 3.2 설치
 
@@ -133,16 +137,31 @@ sudo nano /opt/famlog/.env
 | `ANDROID_CERT_SHA256` | App Distribution 으로 나눠 주는 APK 서명 키의 SHA-256 지문 (`AA:BB:…`). 비우면 초대 링크가 앱 대신 웹 안내 페이지로 열린다 |
 | `ANTHROPIC_API_KEY` | **운영용 키를 새로 만든다** (Console 에서 이름 `famlog-prod`, 사용 한도 설정) |
 
-파일 두 개 (붙여넣고 엔터 → Ctrl+D):
+파일 두 개. 값이 화면에 보이지 않게 숨김 입력으로 받는다. 붙여넣기 → Enter 한 번:
 
 ```bash
-# Discord 웹훅 URL
-sudo sh -c 'umask 077; cat > /opt/famlog/secrets/discord-webhook-url'
-# Firebase 서비스 계정 키: 내 Mac 에서 화면에 띄우지 않고 클립보드로 복사 → pbcopy < ~/.famlog/firebase-adminsdk.json
-sudo sh -c 'umask 077; cat > /opt/famlog/secrets/firebase-adminsdk.json'
-# JSON 이 온전한지 확인 (내용은 출력하지 않는다). 끝나면 Mac 클립보드 비우기 → pbcopy < /dev/null
+# Discord 웹훅 URL: 웹훅 URL 을 클립보드 아이콘에 넣은 뒤 아래 줄 실행 → Paste into terminal → Enter
+stty -echo; read -r V; stty echo; printf '%s\n' "$V" | sudo sh -c 'umask 077; cat > /opt/famlog/secrets/discord-webhook-url'; unset V
+# Firebase 서비스 계정 키: 여러 줄 JSON 이라 내 Mac 에서 한 줄 base64 로 복사한다 → base64 -i ~/.famlog/firebase-adminsdk.json | tr -d '\n' | pbcopy
+stty -echo; read -r V; stty echo; printf '%s' "$V" | base64 -d | sudo sh -c 'umask 077; cat > /opt/famlog/secrets/firebase-adminsdk.json'; unset V
+# 온전한지 확인 (내용은 출력하지 않는다). 끝나면 Mac 클립보드 비우기 → pbcopy < /dev/null
+sudo wc -c /opt/famlog/secrets/discord-webhook-url
 sudo python3 -c 'import json,sys; json.load(open(sys.argv[1]))' /opt/famlog/secrets/firebase-adminsdk.json && echo OK
 ```
+
+- `read` 를 실행한 뒤 붙여넣지 않고 Enter 를 누르면 빈 값이 들어간다. `wc -c` 가 0 에 가까우면 다시 한다.
+- 두 파일은 600 그대로 두고 **주인을 컨테이너 사용자로 바꾼다** (`init-env.sh`·`deploy.sh` 가 자동으로 맞춘다).
+  `firebase-adminsdk.json` → uid 10001 (api), `discord-webhook-url` → uid 65534 (alertmanager).
+  root 소유로 두면 api 가 `AccessDeniedException: /run/secrets/firebase-adminsdk.json` 로 계속 재시작한다 (2026-12-08 첫 배포에서 확인).
+
+.env 한 줄만 바꿀 때 (예: `GOOGLE_CLIENT_ID`): 값을 `read` 로 받아 `sed` 로 넣지 말고(빈 값이면 줄이 지워진다), 지우고 붙이는 한 줄로 한다.
+
+```bash
+sudo sed -i '/^GOOGLE_CLIENT_ID=/d' /opt/famlog/.env && echo 'GOOGLE_CLIENT_ID=<웹 ID>,<예전 ID>' | sudo tee -a /opt/famlog/.env >/dev/null
+sudo grep '^GOOGLE_CLIENT_ID=' /opt/famlog/.env | awk -F'[=,]' '{print NF-1, length($0)}'   # ID 개수, 길이
+```
+
+바꾼 값은 다음 배포 때 api 가 다시 만들어지며 반영된다 (같은 SHA 로 다시 배포해도 된다).
 
 다시 `sudo sh /opt/famlog/app/infra/prod/scripts/init-env.sh` 를 돌려 "모든 항목이 채워져 있습니다" 를 확인한다 (있는 값은 바꾸지 않는다).
 **`BACKUP_PASSPHRASE` 를 비밀번호 관리자에도 보관한다** (`sudo grep ^BACKUP_PASSPHRASE= /opt/famlog/.env` 를 보는 즉시 옮기고 `clear`).
@@ -202,14 +221,14 @@ tail -n 20 /var/log/famlog-backup.log                       # 백업 결과
 관리자 도구·Prometheus·Alertmanager 는 밖에 열지 않는다. 필요할 때만 내 컴퓨터에서 SSH 터널로 본다:
 
 1. Lightsail > 계정 > SSH 키 > 서울 기본 키 다운로드 → `~/.ssh/` 에 두고 `chmod 600`.
-2. 방화벽 SSH 22 규칙을 잠깐 **내 IP 로 제한** 으로 바꾼다.
+2. 방화벽 SSH 22 규칙에 잠깐 **내 IP** 를 추가한다 (`curl -s https://checkip.amazonaws.com`). "Lightsail 브라우저 SSH" 체크는 그대로 둔다.
 3. 터널:
    ```bash
    # 관리자 도구 http://localhost:18080/admin (토큰은 서버 .env 의 FAMLOG_ADMIN_TOKEN), Prometheus :19090, Alertmanager :19093
    ssh -i ~/.ssh/LightsailDefaultKey-ap-northeast-2.pem -N \
      -L 18080:127.0.0.1:8080 -L 19090:127.0.0.1:9090 -L 19093:127.0.0.1:9093 ubuntu@<고정 IP>
    ```
-4. 끝나면 SSH 규칙을 다시 "Lightsail 브라우저 SSH/RDP 로 제한" 으로 되돌린다.
+4. 끝나면 터널을 Ctrl+C 로 닫고, SSH 규칙에서 내 IP 를 지워 "Lightsail browser SSH only" 로 되돌린다.
 
 인증서: cron 이 하루 두 번 갱신을 확인한다 (`/var/log/famlog-cert.log`). 만료 30일 전부터 실제로 바뀐다.
 
@@ -226,7 +245,7 @@ tail -n 20 /var/log/famlog-backup.log                       # 백업 결과
 - [ ] 웹 앱 `https://app.famlog.kr`: 카카오 로그인 → 채팅(실시간) → 사진 올리기(버킷 CORS) → 홈 화면 추가 뒤 웹 푸시
 - [ ] Prometheus 대상 `famlog-api`·`node` 가 up, `famlog_worker_alive` 1, 디스크 지표에 `mountpoint="/"` 가 있다
 - [ ] 첫 백업 뒤 `famlog_backup_last_success_timestamp_seconds` 가 보인다 (BackupStale 알림의 바탕)
-- [ ] Discord 시험 알림 (워커를 3분 멈췄다가 다시 켠다: `compose.sh stop worker` → `start worker`)
+- [ ] Discord 시험 알림 (워커를 멈추고 `compose.sh stop worker`, 알림이 오면 `start worker` → 해결됨 알림. 워커 신호 90초 + 규칙 3분 + 묶음 30초라 **5~6분** 걸린다)
 - [ ] 백업 cron 결과와 백업 버킷에 사본, 복구 리허설 1회 ([backup.md](backup.md))
 - [ ] 관리자 도구 SSH 터널 접속, 기능 플래그로 AI·위치 기능 끄기 확인 (사양서 16.3)
 - [ ] AWS Budgets 알림 설정

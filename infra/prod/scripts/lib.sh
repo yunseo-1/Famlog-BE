@@ -23,3 +23,16 @@ set_env() {
 }
 
 compose() { docker compose -f "$COMPOSE_FILE_PATH" --env-file "$ENV_FILE" "$@"; }
+
+# 비밀 파일은 600 그대로 두고 주인만 읽을 컨테이너 사용자로 맞춘다 (root 소유면 컨테이너가 못 읽는다)
+#   firebase-adminsdk.json → api (Dockerfile famlog, uid 10001), discord-webhook-url → alertmanager (nobody, uid 65534)
+fix_secret_owners() {
+  _dir=$(env_value FAMLOG_SECRETS_DIR)
+  _dir=${_dir:-$FAMLOG_HOME/secrets}
+  for _pair in firebase-adminsdk.json:10001 discord-webhook-url:65534; do
+    _f="$_dir/${_pair%%:*}"
+    [ -f "$_f" ] || continue
+    chown "${_pair##*:}:${_pair##*:}" "$_f"
+    chmod 600 "$_f"
+  done
+}

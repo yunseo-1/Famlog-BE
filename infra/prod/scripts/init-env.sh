@@ -26,6 +26,7 @@ if [ -z "$(env_value JWT_PRIVATE_KEY)" ]; then
   JWT_KID_PREFIX=prod sh "$REPO_DIR/infra/scripts/gen-jwt-key.sh"
 fi
 
+fix_secret_owners
 missing=""
 for key in FAMLOG_DOMAIN ACME_EMAIL S3_BUCKET_MEDIA S3_ACCESS_KEY S3_SECRET_KEY KAKAO_APP_ID GOOGLE_CLIENT_ID KAKAO_REST_API_KEY ANTHROPIC_API_KEY \
     BACKUP_S3_URI; do

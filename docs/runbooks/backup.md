@@ -37,9 +37,19 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env exec -T postgre
   psql -U <POSTGRES_USER> -d postgres -c 'DROP DATABASE famlog_restore_rehearsal'
 ```
 
+운영 서버(브라우저 SSH)에서는:
+
+```bash
+cd /opt/famlog/app
+F=$(sudo sh -c 'ls -t /opt/famlog/backups/*.dump.enc | head -1')
+sudo FAMLOG_ENV_FILE=/opt/famlog/.env FAMLOG_COMPOSE_FILE=infra/prod/docker-compose.yml sh infra/scripts/restore-db.sh "$F" famlog_restore_rehearsal
+sudo sh infra/prod/scripts/compose.sh exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE famlog_restore_rehearsal"'
+```
+
 | 날짜 | 환경 | 결과 |
 |---|---|---|
 | 2026-11-25 | 로컬 (V17, 37개 테이블) | 백업 134KB, 복구 약 1초, 테이블 37개 건수 모두 일치 |
+| 2026-12-14 | 운영 Lightsail (V18, 가입자 없음) | 배포 전 백업 114KB(백업 버킷 사본 확인) → `famlog_restore_rehearsal` 복구 성공, flyway 18·users 0·messages 0, 리허설 DB 삭제 |
 
 ## 4. 실제 복구 (운영 DB 교체)
 
