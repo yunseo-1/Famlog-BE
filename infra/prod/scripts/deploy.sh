@@ -19,6 +19,7 @@ SECRETS_DIR=${SECRETS_DIR:-$FAMLOG_HOME/secrets}
 for file in firebase-adminsdk.json discord-webhook-url; do
   [ -f "$SECRETS_DIR/$file" ] && [ -s "$SECRETS_DIR/$file" ] || fail "$SECRETS_DIR/$file 가 없습니다"
 done
+fix_secret_owners
 
 PREV=$(env_value FAMLOG_IMAGE_TAG)
 set_env FAMLOG_IMAGE_TAG "$SHA"
