@@ -5,7 +5,7 @@
 - 담당자: 김윤서 (기획·백엔드·안드로이드, 1인 개발)
 - **이 사본은 백엔드 저장소(`Famlog-BE`) 기준이다.** 서버·워커·인프라 진행은 여기 8장에 기록한다.
   Android 진행은 모바일 저장소(`Famlog-moblie`)의 HANDOFF, 사양 원본은 문서 레포(`Famlog`)에 있다.
-- 최종 갱신: 2026-12-15 (S1~S22-1b·S22-3 완료, 운영 서버 https://api.famlog.kr 가동)
+- 최종 갱신: 2026-12-28 (S1~S22-1b·S22-3 완료, 운영 서버 https://api.famlog.kr 가동, Android 운영 확인 끝)
 
 ---
 
@@ -202,7 +202,7 @@
 | S21-2 | Prometheus 메트릭(관리 포트 8091)·운영 게이지·사건 카운터, 알림 규칙 10개, monitoring 프로필 | ✅ PR #34 |
 | S21-3 | DB 백업·복구 스크립트(암호화·7일), 복구 리허설, runbook(backup·incident), 관리자 세션 폐기 API | ✅ PR #35 |
 | S22-1a | 운영 구성(API Dockerfile, 운영 Compose·Nginx TLS, 서버 준비·비밀·배포·인증서 스크립트, AWS 정책), 배포 워크플로(승인·SSM), gitleaks, 서버 자원·백업 알림, runbook(deploy) | ✅ PR #36 |
-| S22-1b | 가족 전용 Lightsail 전환(S3 키·SSM 하이브리드 등록·runbook) → 실제 AWS·도메인 준비, 첫 배포, 인증서, 운영 확인 체크리스트, 앱에 운영 주소 전달 | ✅ PR #37·첫 배포 2026-12-14 (앱 실제 흐름·웹 앱 확인 남음) |
+| S22-1b | 가족 전용 Lightsail 전환(S3 키·SSM 하이브리드 등록·runbook) → 실제 AWS·도메인 준비, 첫 배포, 인증서, 운영 확인 체크리스트, 앱에 운영 주소 전달 | ✅ PR #37·#39, 첫 배포 2026-12-14, Android 운영 확인 2026-12-15 (웹 앱 확인은 Famlog-Web 뒤) |
 | S22-3 | 웹 앱 지원(플랫폼 WEB·CORS·카카오 웹 로그인·웹 푸시) + 초대 링크(App Links `assetlinks.json`, `/invite/{code}` 안내 페이지) | ✅ PR #38 |
 | S22-2 | Play 출시 준비 (가족 전용 운영 뒤, 출시 결정 때) | 보류 |
 | S23~S25 | 앨범·이야기·영상 (v1.0, 사양서 v2.1) | 다음 (S23) |
@@ -658,3 +658,4 @@
 | 2026-11-29 | S22-1b | 가족 전용 Lightsail 서버로 전환(S3 키·SSM 하이브리드 등록). AWS·도메인 준비·첫 배포는 진행 중 | feat(S22-1b) `0436699` |
 | 2026-11-30 | S22-3 | 웹 앱 지원(플랫폼 WEB(V18)·CORS·카카오 웹 로그인·웹 푸시), 초대 링크(App Links `assetlinks.json`·`/invite/{code}` 안내 페이지) | feat(S22-3) `32971de` |
 | 2026-12-14 | S22-1b | 운영 첫 배포(Lightsail 서울·`api.famlog.kr`·Let's Encrypt). 고친 것: OIDC `sub`를 숫자 ID 형식으로, 비밀 파일 주인을 컨테이너 사용자로(`fix_secret_owners`). runbook 7장 확인(포트·HSTS·404·assetlinks·지표·Discord 알림·백업 버킷 사본·복구 리허설·관리자 도구 터널·Budgets). Google 로그인 클라이언트를 Firebase 프로젝트로 옮김(`GOOGLE_CLIENT_ID` = 새 웹 ID,예전 ID) | fix(S22-1b) |
+| 2026-12-15 | S22-1b | Android 릴리스 APK 운영 확인(기기 2대): Google·카카오 로그인 → 가입 → 그룹 → 초대 링크(App Links) → 참여 → 실시간 채팅 → 사진(READY·썸네일) → 앱 닫고 푸시 모두 정상. 푸시 미수신 원인은 Firebase Android API 키 제한에 업로드 키 SHA-1 누락(앱 쪽 설정, runbook에 지문 등록 표 추가). 웹 앱은 새 저장소 `Famlog-Web`에서 시작 | docs(S22-1b) |
