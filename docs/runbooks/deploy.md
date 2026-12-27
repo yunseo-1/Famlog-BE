@@ -131,7 +131,7 @@ sudo nano /opt/famlog/.env
 | `S3_BUCKET_MEDIA` | 2.2 의 미디어 버킷 |
 | `S3_ACCESS_KEY`·`S3_SECRET_KEY` | 2.3 의 접근 키 |
 | `BACKUP_S3_URI` | `s3://famlog-backup-xxxx/db` |
-| `KAKAO_APP_ID`·`GOOGLE_CLIENT_ID`·`KAKAO_REST_API_KEY` | 로컬과 같은 앱 값 (릴리스 키 해시·SHA-1 은 앱 쪽에서 콘솔에 추가). `GOOGLE_CLIENT_ID` 는 Android 용 웹(서버) ID 와 웹 앱 ID 를 쉼표로 |
+| `KAKAO_APP_ID`·`GOOGLE_CLIENT_ID`·`KAKAO_REST_API_KEY` | 로컬과 같은 앱 값 (릴리스 키 해시·SHA-1 은 앱 쪽에서 콘솔에 추가, 아래 "앱 서명 지문 등록"). `GOOGLE_CLIENT_ID` 는 Firebase 프로젝트의 웹 클라이언트 ID (Android 앱과 웹 앱이 같이 쓴다). 클라이언트를 바꿀 때는 `새 ID,예전 ID` 로 잠시 둘 다 넣는다 |
 | `KAKAO_CLIENT_SECRET` | 카카오 > 보안 > Client Secret 을 **켰을 때만**. 꺼져 있으면 비워 둔다 |
 | `WEB_APP_URL` | 기본값 `https://app.famlog.kr` 그대로. 카카오 디벨로퍼스 > 카카오 로그인 > Redirect URI 에 `https://app.famlog.kr/auth/kakao` 를 등록한다 |
 | `ANDROID_CERT_SHA256` | App Distribution 으로 나눠 주는 APK 서명 키의 SHA-256 지문 (`AA:BB:…`). 비우면 초대 링크가 앱 대신 웹 안내 페이지로 열린다 |
@@ -165,6 +165,27 @@ sudo grep '^GOOGLE_CLIENT_ID=' /opt/famlog/.env | awk -F'[=,]' '{print NF-1, len
 
 다시 `sudo sh /opt/famlog/app/infra/prod/scripts/init-env.sh` 를 돌려 "모든 항목이 채워져 있습니다" 를 확인한다 (있는 값은 바꾸지 않는다).
 **`BACKUP_PASSPHRASE` 를 비밀번호 관리자에도 보관한다** (`sudo grep ^BACKUP_PASSPHRASE= /opt/famlog/.env` 를 보는 즉시 옮기고 `clear`).
+
+#### 앱 서명 지문 등록 (릴리스 APK 를 처음 나눠 주기 전)
+
+릴리스 APK 는 업로드 키(`upload.jks`)로 서명한다. 이 키의 지문이 아래 네 곳에 모두 있어야 한다. 하나라도 빠지면 그 기능만 조용히 안 된다.
+
+| 어디 | 무엇 | 빠지면 |
+|---|---|---|
+| Google Cloud > 사용자 인증 정보 > OAuth Android 클라이언트 | `com.famlog` + 업로드 키 SHA-1 | Google 로그인 실패 |
+| Google Cloud > 사용자 인증 정보 > API 키 **"Android key (auto created by Firebase)"** > 애플리케이션 제한 | `com.famlog` + 업로드 키 SHA-1 (디버그 키 SHA-1 도) | **FCM 토큰을 못 받아 푸시가 안 온다.** 앱은 토큰 등록을 조용히 건너뛰어 서버 `device_tokens` 에 행이 없다 (2026-12-15 운영 확인에서 겪음) |
+| 카카오 디벨로퍼스 > 플랫폼 > Android > 키 해시 | 업로드 키 키 해시 (base64) | 카카오 로그인 실패 |
+| 운영 `.env` `ANDROID_CERT_SHA256` | 업로드 키 SHA-256 | 초대 링크가 앱 대신 웹 안내 페이지로 열린다 |
+
+푸시가 안 올 때 서버 쪽 확인 (토큰 값은 출력하지 않는다):
+
+```bash
+cd /opt/famlog/app
+sudo sh infra/prod/scripts/compose.sh exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT user_id, platform, length(fcm_token), updated_at FROM device_tokens ORDER BY 1"'
+curl -s localhost:9090/api/v1/query --data-urlencode 'query=famlog_push_failures_total'   # 실패 이유별 횟수
+```
+
+행이 없으면 앱(위 API 키 제한), 행이 있는데 실패 횟수가 늘면 서버·FCM 쪽이다.
 
 ### 3.4 SSM 등록
 
@@ -239,7 +260,7 @@ tail -n 20 /var/log/famlog-backup.log                       # 백업 결과
 - [ ] TLS 1.1 거절, HSTS 헤더 한 번 (`curl -sI`)
 - [ ] 내 컴퓨터에서 22·5432·6379·8080·8091·9090 이 닫혀 있다 (22 는 브라우저 SSH 대역에만 열림)
 - [ ] Fleet Manager 노드 온라인 + 태그 `famlog-role=prod`, 배포 워크플로 성공
-- [ ] 앱(릴리스 빌드, App Distribution): 로그인 → 그룹 → 채팅(실시간) → 사진 → 푸시
+- [ ] 앱(릴리스 빌드, App Distribution): 로그인 → 그룹 → 채팅(실시간) → 사진 → 푸시 (기기 2대·계정 2개, 받는 쪽 앱을 완전히 닫고 푸시 확인)
 - [ ] 계정 삭제 안내 `https://famlog.kr/account-deletion` 열림 (출시 때 Play 등록용)
 - [ ] 초대 안내 `https://famlog.kr/invite/ABCDEFGH` 열림(noindex), `/.well-known/assetlinks.json` 에 패키지·지문, Nginx 접속 기록에 `/invite/` 가 없다
 - [ ] 웹 앱 `https://app.famlog.kr`: 카카오 로그인 → 채팅(실시간) → 사진 올리기(버킷 CORS) → 홈 화면 추가 뒤 웹 푸시
